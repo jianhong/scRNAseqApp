@@ -217,7 +217,7 @@ binAverage <- function(bins, .cov){
     ## reason: if the fragment not cover the whole region,
     ##       the right side 0's will be trimmed and the mean values are not
     ##.      accurate.
-    ##       and all the bins here are well ordered and timmed.
+    ##       and all the bins here are well ordered and trimmed.
     ## all tile are trimmed and sorted
     chrs_with_signal <- intersect(seqlevels(bins), names(.cov))
     bins_chr <- keepSeqlevels(
@@ -231,6 +231,8 @@ binAverage <- function(bins, .cov){
     bins_chr <- subsetByOverlaps(bins_chr, gr)
     v <- Views(.cov, bins_chr)
     means <- viewMeans(v, na.rm=TRUE)
-    bins_chr$score <- unsplit(means, as.factor(seqnames(bins_chr)))
+    # if some chromosome does not have any signals, can not use bins_chr$score <- unsplit(means, as.factor(seqnames(bins_chr)))
+    bins_chr$score <- unsplit(means, factor(as.character(seqnames(bins_chr)), levels = names(means)))
+    
     bins_chr
 }

@@ -1,0 +1,34 @@
+# Dependencies for an R package wrapping HiGlass JS as an htmlwidget
+# HiGlass version: 2.3.4
+dependencies:
+  # HiGlass peer dependencies (must be provided alongside higlass)
+  - name: react
+    version: 17.0.2
+    src:
+      href: https://unpkg.com/
+    script: react@17.0.2/umd/react.production.min.js
+
+  - name: react-dom
+    version: 17.0.2
+    src:
+      href: https://unpkg.com/
+    script: react-dom@17.0.2/umd/react-dom.production.min.js
+
+  - name: pixi.js-legacy
+    version: 6.5.10
+    src:
+      href: "https://unpkg.com/pixi.js-legacy@6.5.10/dist/browser"
+    script: "pixi-legacy.min.js"
+
+  - name: react-bootstrap
+    version: 2.10.10
+    src:
+      href: "https://cdnjs.cloudflare.com/ajax/libs/react-bootstrap/2.10.10"
+    script: "react-bootstrap.min.js"
+
+  # Core HiGlass library
+  - name: higlass
+    version: "2.2.1"
+    src:
+      href: "https://unpkg.com/higlass@2.2.1/dist"
+    script: "hglib.min.js"

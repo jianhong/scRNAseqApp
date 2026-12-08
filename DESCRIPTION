@@ -1,6 +1,6 @@
 Package: scRNAseqApp
 Title: A single-cell RNAseq Shiny app-package
-Version: 1.15.1
+Version: 1.15.2
 Authors@R:
     c(person(given = "Jianhong",
              family = "Ou",
@@ -25,6 +25,7 @@ biocViews: Visualization, RNASeq, ShinyApps, DataRepresentation, GeneExpression,
 Depends:
     R (>= 4.3.0)
 Imports:
+    base64enc,
     bibtex,
     bslib,
     BiocGenerics,
@@ -48,6 +49,7 @@ Imports:
     grid,
     gridExtra,
     htmltools,
+    htmlwidgets,
     IRanges,
     jsonlite,
     Matrix,
@@ -90,4 +92,4 @@ Enhances:
     terra
 URL: https://github.com/jianhong/scRNAseqApp
 BugReports: https://github.com/jianhong/scRNAseqApp/issues
-Config/roxygen2/version: 8.1.1
+Config/roxygen2/version: 8.1.2

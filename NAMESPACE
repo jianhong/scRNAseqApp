@@ -142,6 +142,7 @@ importFrom(SeuratObject,
   VariableFeatures
 )
 importFrom(SingleCellExperiment,reducedDim)
+importFrom(base64enc,base64encode)
 importFrom(bibtex,read.bib)
 importFrom(bslib,
   bs_current_theme,
@@ -292,9 +293,15 @@ importFrom(htmltools,
   tagList,
   tags
 )
+importFrom(htmlwidgets,
+  createWidget,
+  shinyRenderWidget,
+  shinyWidgetOutput
+)
 importFrom(jsonlite,
   fromJSON,
-  parse_json
+  parse_json,
+  toJSON
 )
 importFrom(magrittr,"%>%")
 importFrom(markdown,markdownToHTML)

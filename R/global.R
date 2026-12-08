@@ -64,7 +64,15 @@
 .globals$welcomepage <- "welcome.md"
 .globals$policy <- "policy.md"
 .globals$default_policy <- "This app uses your browser's local storage to save your preferences on your device."
-.globals$geneFileInfo <- "geneFileinfo.rds"
+.globals$geneFileInfo <- "geneFileinfo.rds" #used for search
+# for mcools
+.globals$geneAnnotationPath <- 'gene_annotations'
+.globals$looppath <- 'interactions'
+.globals$coolpath <- 'cools'
+.globals$TILE_SIZE <- 256L
+.globals$api_path <- '/api/v1'
+.globals$chromsize <- 'chrom_size.txt'
+.globals$geneannofilename <- 'geneAnnotationsExonUnions'
 
 # for home search page, the groupColPattern
 .globals$groupColPattern <- 'celltype'

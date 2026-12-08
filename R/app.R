@@ -110,6 +110,17 @@ scRNAseqApp <- function(
         fluidPage(
             ### enable MathJax.
             withMathJax(),
+            ### fix the higlass ReactDom dynamic loading issue
+            ### The dynamic UI will not prepare the react-dom before 
+            ### the higlass library loading. Make sure to load the same library.
+            tags$head(
+                tags$script(
+                    src ="https://unpkg.com/react@17.0.2/umd/react.production.min.js"
+                ),
+                tags$script(
+                    src ="https://unpkg.com/react-dom@17.0.2/umd/react-dom.production.min.js"
+                )
+            ),
             ### theme
             theme = .globals$theme,
             navbarPage(
@@ -726,6 +737,20 @@ scRNAseqApp <- function(
                 }
             }
             
+            if(isTRUE(length(get_cooler_factors_and_files(
+                dataSource$dataset)$dirs)>0)){
+                insertAdditionalTab('HiGlass', hiGlassUI)
+                hiGlassServer(
+                    'HiGlass',
+                    reactive({
+                        dataSource
+                    }),
+                    optCrt)
+                
+            }else{
+                removeAdditionalTab('HiGlass')
+            }
+            
             ### Plots for tab co-expression
             coExprServer(
                 "coExpr",
@@ -811,6 +836,8 @@ scRNAseqApp <- function(
         redirectionData <- function(){
             dataSource$dataset <- input$selectedDatasets
             refreshData(input, output, session)
+            ## used for share current selected dataset.
+            session$userData[["defaultdata_dataset"]] <- input$selectedDatasets
             if (length(dataSource$genelist) == 1) {
                 updateTabsetPanel(
                     session,
@@ -842,5 +869,6 @@ scRNAseqApp <- function(
             reLoadData()
         })
     }
-    shinyApp(ui = ui, server = server, ...)
+    make_app(ui = ui, server = server, ...)
 }
+

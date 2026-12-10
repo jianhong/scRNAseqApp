@@ -10,10 +10,20 @@ hiGlassUI <- function(id) {
             )
         ),
         fluidRow(
-            selectInput(
-                NS(id, "coolerFolders"),
-                'Available Factors:', choices=NULL 
-            )
+            column(4,
+                   selectInput(
+                       NS(id, "coolerFolders"),
+                       'Available Factors:', choices=NULL 
+                   )),
+            column(4,
+                   tags$br(),
+                   actionButton(
+                       NS(id, "linkhiglass"),
+                       'Copy the views 2 to views 1',
+                       icon = icon("angles-left"),
+                       width = 300
+                   )),
+            column(4)
         ),
         fluidRow(
             resizablePlotContainer(
@@ -88,7 +98,8 @@ hiGlassServer <- function(id, dataSource, optCrt) {
                                              input[["coolerFiles1"]]))
             if(get_interaction_pathname(uid)[1]!='FileDoesNotExist'){
                 local$viewconf1 <- 
-                    create_local_viewconf(session=session, uid=uid)
+                    create_local_viewconf(session=session, uid=uid,
+                                          viewname=input[["coolerFiles1"]])
             }
         })
         observeEvent(input[["coolerFiles2"]], {
@@ -97,7 +108,63 @@ hiGlassServer <- function(id, dataSource, optCrt) {
                                              input[["coolerFiles2"]]))
             if(get_interaction_pathname(uid)[1]!='FileDoesNotExist'){
                 local$viewconf2 <- 
-                    create_local_viewconf(session=session, uid=uid)
+                    create_local_viewconf(session=session, uid=uid,
+                                          viewname=input[["coolerFiles2"]])
+            }
+        })
+        observeEvent(input[["linkhiglass"]], {
+            # how to resize coolViewer2?
+            viewconf1 <- local$viewconf1
+            if(!local$viewconf2$views[[1]]$uid %in% 
+               vapply(viewconf1$views,
+                      function(.ele) .ele$uid,
+                      character(1L))){
+                viewconf1$views[[length(viewconf1$views)+1]] <-
+                    local$viewconf2$views[[1]]
+                for(i in seq_along(viewconf1$views)){
+                    viewconf1$views[[i]]$layout$w <- 
+                        12/length(viewconf1$views)
+                }
+                for(i in seq_along(viewconf1$views)[-1]){
+                    viewconf1$views[[i]]$layout$x <- 
+                        sum(vapply(viewconf1$views[seq_len(i-1)],
+                                   function(.ele) .ele$layout$w,
+                                   numeric(1L)))
+                }
+                locationlocksDictName <- paste(vapply(viewconf1$views,
+                                                      function(.ele) .ele$uid,
+                                                      character(1L)),
+                                               collapse = "_")
+                center1 <- viewconf1$views[[1]]$tracks$center[[1]]$contents[[
+                    1]]$options$totalLength/2
+                locksDict <- lapply(viewconf1$views, function(.ele){
+                    c(center1, center1, 2)
+                })
+                names(locksDict) <- vapply(viewconf1$views,
+                                           function(.ele) .ele$uid,
+                                           character(1L))
+                locksByViewUid <- as.list(rep(locationlocksDictName,
+                                              length(viewconf1$views)))
+                names(locksByViewUid) <- names(locksDict)
+                viewconf1$locationLocks <- list(
+                    locksByViewUid = locksByViewUid,
+                    locksDict = c(
+                        setNames(list(locksDict), locationlocksDictName),
+                        uid = locationlocksDictName
+                    )
+                )
+                zoomlocksDictName <- sub('_', '-', locationlocksDictName)
+                locksByViewUid <- as.list(rep(zoomlocksDictName,
+                                              length(viewconf1$views)))
+                names(locksByViewUid) <- names(locksDict)
+                viewconf1$zoomLocks <- list(
+                    locksByViewUid = locksByViewUid,
+                    locksDict = c(
+                        setNames(list(locksDict), zoomlocksDictName),
+                        uid = zoomlocksDictName
+                    )
+                )
+                local$viewconf1 <- viewconf1
             }
         })
         output[[paste0("coolViewer", postfix=1)]] <-

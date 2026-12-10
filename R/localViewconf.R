@@ -29,7 +29,7 @@ default_local_viewconf <- function(localhost="http://127.0.0.1", port=3838) {
                     visible            = FALSE
                 ),
                 layout = list(x = 0, y = 0, w = 12, h = 12,
-                              i = "main-view", moved = FALSE, static = FALSE),
+                              moved = FALSE, static = FALSE),
                 tracks = list(
                     top = list(
                         list(
@@ -103,7 +103,7 @@ default_local_viewconf <- function(localhost="http://127.0.0.1", port=3838) {
     )
 }
 
-create_local_viewconf <- function(session, uid){
+create_local_viewconf <- function(session, uid, viewname){
     hostname <- session$clientData$url_hostname
     port <- session$clientData$url_port
     protocol <- session$clientData$url_protocol
@@ -111,6 +111,7 @@ create_local_viewconf <- function(session, uid){
     localserver <- paste0(localhost, ':', port, .globals$api_path)
     chromInfoPath <- paste0(localserver, '/chrom-sizes/?id=', uid)
     viewconf <- default_local_viewconf(localhost=localhost, port=port)
+    viewconf$views[[1]]$uid <- viewname
     viewconf$views[[1]]$chromInfoPath <- chromInfoPath
     viewconf$views[[1]]$genomePositionSearchBox$chromInfoId <- uid
     viewconf$views[[1]]$genomePositionSearchBox$autocompleteId <-

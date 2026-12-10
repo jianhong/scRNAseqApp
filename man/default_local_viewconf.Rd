@@ -4,9 +4,21 @@
 \alias{default_local_viewconf}
 \title{Default local viewconf}
 \usage{
-default_local_viewconf(localhost = "http://127.0.0.1", port = 3838)
+default_local_viewconf(
+  uid,
+  viewname,
+  showbottom = TRUE,
+  localhost = "http://127.0.0.1",
+  port = 3838
+)
 }
 \arguments{
+\item{uid}{The uid of the mcools}
+
+\item{viewname}{the viewnames.}
+
+\item{showbottom}{add bottom track or not.}
+
 \item{localhost}{the hostname.}
 
 \item{port}{the port number.}

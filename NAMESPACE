@@ -428,6 +428,7 @@ importFrom(utils,
   read.csv,
   read.delim,
   read.table,
+  tail,
   write.csv,
   write.table
 )

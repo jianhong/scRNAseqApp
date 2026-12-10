@@ -10,45 +10,49 @@ hiGlassUI <- function(id) {
             )
         ),
         fluidRow(
+            column(
+                8,
+                fluidRow(
+                    column(6,
+                           selectInput(
+                               NS(id, "coolerFolders"),
+                               'Available Factors:', choices=NULL 
+                           )),
+                    column(6)
+                ),
+                fluidRow(
+                    column(6,
+                           selectInput(
+                               NS0(id, "coolerFiles", postfix=1),
+                               'Cooler viewer 1:', choices=NULL, multiple=TRUE)),
+                    column(6,
+                           selectInput(
+                               NS0(id, "coolerFiles", postfix=2),
+                               'Cooler viewer 2:', choices=NULL),
+                           actionButton(
+                               NS(id, "linkhiglass"),
+                               'Copy the views 2 to views 1',
+                               icon = icon("angles-left")
+                           ))
+                )),
             column(4,
-                   selectInput(
-                       NS(id, "coolerFolders"),
-                       'Available Factors:', choices=NULL 
-                   )),
-            column(4,
-                   tags$br(),
-                   actionButton(
-                       NS(id, "linkhiglass"),
-                       'Copy the views 2 to views 1',
-                       icon = icon("angles-left"),
-                       width = 300
-                   )),
-            column(4)
+                   tagList(
+                       coolViewerOutput(NS0(id, 'coolViewer', postfix=2),
+                                        width = '100%',
+                                        height= '300px')
+                   ))
         ),
         fluidRow(
-            resizablePlotContainer(
-                leftUI=tagList(
-                    selectInput(
-                        NS0(id, "coolerFiles", postfix=1),
-                        'Cooler filename:', choices=NULL),
-                    coolViewerOutput(NS0(id, 'coolViewer', postfix=1),
-                                     width = '100%',
-                                     height= '60vh')
-                ),
-                rightUI=tagList(
-                    selectInput(
-                        NS0(id, "coolerFiles", postfix=2),
-                        'Cooler filename:', choices=NULL),
-                    coolViewerOutput(NS0(id, 'coolViewer', postfix=2),
-                                     width = '100%',
-                                     height= '60vh')
-                )
+            tagList(
+                coolViewerOutput(NS0(id, 'coolViewer', postfix=1),
+                                 width = '100%',
+                                 height= '60vh')
             )
         )
     )
 }
 
-
+#' @importFrom utils tail
 hiGlassServer <- function(id, dataSource, optCrt) {
     moduleServer(id, function(input, output, session) {
         ## subtitle
@@ -73,17 +77,17 @@ hiGlassServer <- function(id, dataSource, optCrt) {
                 updateSelectInput(
                     session,
                     'coolerFiles1',
-                    "Cooler filename:",
+                    "Cooler viewer 1:",
                     choices = mcf,
-                    selected = mcf[1]
+                    selected = head(mcf, n=2)
                 )
                 if(length(mcf)>1){
                     updateSelectInput(
                         session,
                         'coolerFiles2',
-                        "Cooler filename:",
+                        "Cooler viewer 2:",
                         choices = mcf,
-                        selected = mcf[2]
+                        selected = tail(mcf, n=1)
                     )
                 }
             }
@@ -93,10 +97,12 @@ hiGlassServer <- function(id, dataSource, optCrt) {
         local <- reactiveValues(viewconf1=default_viewconf,
                                 viewconf2=default_viewconf)
         observeEvent(input[["coolerFiles1"]], {
-            uid <- encode_interaction_filepaths(c(dataSource()$dataset,
-                                             input[["coolerFolders"]],
-                                             input[["coolerFiles1"]]))
-            if(get_interaction_pathname(uid)[1]!='FileDoesNotExist'){
+            uid <- vapply(input[["coolerFiles1"]], function(.ele){
+                encode_interaction_filepaths(c(dataSource()$dataset,
+                                               input[["coolerFolders"]],
+                                               .ele))},
+                character(1L))
+            if(get_interaction_pathname(uid[[1]])[1]!='FileDoesNotExist'){
                 local$viewconf1 <- 
                     create_local_viewconf(session=session, uid=uid,
                                           viewname=input[["coolerFiles1"]])
@@ -109,7 +115,8 @@ hiGlassServer <- function(id, dataSource, optCrt) {
             if(get_interaction_pathname(uid)[1]!='FileDoesNotExist'){
                 local$viewconf2 <- 
                     create_local_viewconf(session=session, uid=uid,
-                                          viewname=input[["coolerFiles2"]])
+                                          viewname=input[["coolerFiles2"]],
+                                          showbottom=TRUE)
             }
         })
         observeEvent(input[["linkhiglass"]], {
@@ -119,6 +126,7 @@ hiGlassServer <- function(id, dataSource, optCrt) {
                vapply(viewconf1$views,
                       function(.ele) .ele$uid,
                       character(1L))){
+                wid <- max(floor(12/(length(viewconf1$views)+1)), 3)
                 viewconf1$views[[length(viewconf1$views)+1]] <-
                     local$viewconf2$views[[1]]
                 for(i in seq_along(viewconf1$views)){
@@ -131,39 +139,10 @@ hiGlassServer <- function(id, dataSource, optCrt) {
                                    function(.ele) .ele$layout$w,
                                    numeric(1L)))
                 }
-                locationlocksDictName <- paste(vapply(viewconf1$views,
-                                                      function(.ele) .ele$uid,
-                                                      character(1L)),
-                                               collapse = "_")
-                center1 <- viewconf1$views[[1]]$tracks$center[[1]]$contents[[
-                    1]]$options$totalLength/2
-                locksDict <- lapply(viewconf1$views, function(.ele){
-                    c(center1, center1, 2)
-                })
-                names(locksDict) <- vapply(viewconf1$views,
-                                           function(.ele) .ele$uid,
-                                           character(1L))
-                locksByViewUid <- as.list(rep(locationlocksDictName,
-                                              length(viewconf1$views)))
-                names(locksByViewUid) <- names(locksDict)
-                viewconf1$locationLocks <- list(
-                    locksByViewUid = locksByViewUid,
-                    locksDict = c(
-                        setNames(list(locksDict), locationlocksDictName),
-                        uid = locationlocksDictName
-                    )
-                )
-                zoomlocksDictName <- sub('_', '-', locationlocksDictName)
-                locksByViewUid <- as.list(rep(zoomlocksDictName,
-                                              length(viewconf1$views)))
-                names(locksByViewUid) <- names(locksDict)
-                viewconf1$zoomLocks <- list(
-                    locksByViewUid = locksByViewUid,
-                    locksDict = c(
-                        setNames(list(locksDict), zoomlocksDictName),
-                        uid = zoomlocksDictName
-                    )
-                )
+                viewconf1$locationLocks <- 
+                    getLocationOrZoomLocks(viewconf1$views, location = TRUE)
+                viewconf1$zoomLocks <- 
+                    getLocationOrZoomLocks(viewconf1$views, location = FALSE)
                 local$viewconf1 <- viewconf1
             }
         })

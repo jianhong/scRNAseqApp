@@ -375,7 +375,10 @@ fetch_gene_tile <- function(path, z, x, uid){
     anno$V3 <- anno_global_end
     anno <- anno[keep, ,
                  drop=FALSE]
-    anno <- anno[order(anno$V5, decreasing = TRUE), ]
+    if(nrow(anno)==0){
+        return(list())
+    }
+    anno <- anno[order(anno$V5, decreasing = TRUE), , drop=FALSE]
     anno <- head(anno, n=1000)
     rownames(anno) <- NULL
     res <- apply(anno, 1, function(.ele){

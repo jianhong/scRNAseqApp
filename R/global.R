@@ -57,6 +57,7 @@
 .globals$totalComments <- 2500
 .globals$commentsIntervals <- 10
 .globals$searchTableName <- 'searchlog'
+.globals$mcoolsTableName <- 'mcools'
 
 
 .globals$config <- "config.dcf"

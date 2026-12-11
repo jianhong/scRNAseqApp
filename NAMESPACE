@@ -39,6 +39,7 @@ importFrom(DBI,
   dbGetQuery,
   dbListFields,
   dbListTables,
+  dbQuoteIdentifier,
   dbReadTable,
   dbSendQuery,
   dbWithTransaction,
@@ -177,6 +178,7 @@ importFrom(desc,
   desc,
   desc_get_maintainer
 )
+importFrom(digest,digest)
 importFrom(fs,path_sanitize)
 importFrom(ggdendro,dendro_data)
 importFrom(ggforce,

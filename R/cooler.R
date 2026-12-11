@@ -70,39 +70,60 @@ cooler_pixels <- function(coolfile, resolution,
     } else{
         resolution <- format(resolution, scientific = FALSE)
     }
-    indexes <- cooler_indexes(coolfile, resolution)
+    indexes <- get_bin1_offset_cached(coolfile, resolution)
     rootName <- coolfileRootName(coolfile)
     pixelsName <- coolfilePathName(rootName, resolution, "pixels")
-    binsWeight <- coolfilePathName(rootName, resolution, "bins/weight")
+    binsWeight <- coolfilePathName(rootName, resolution,
+                                   paste0("bins/", normalization))
     on.exit(h5closeAll())
     h5closeAll()
-    len_offset <- length(indexes$bin1_offset)
+    len_offset <- length(indexes)
     if(bin1_start+1>len_offset){
         return(matrix(0, nrow=wid1, ncol = wid2))
     }
     wid1_real <- min(wid1, len_offset-bin1_start)
     wid2_real <- min(wid2, len_offset-bin2_start)
-    bin1_end <- bin1_start + wid1_real
-    pixels_chunk <- as.data.frame(
-        h5read(coolfile, name=pixelsName,
-               start = indexes$bin1_offset[bin1_start+1],
-               count = indexes$bin1_offset[bin1_end]-
-                   indexes$bin1_offset[bin1_start+1]))
-    w1 <- h5read(coolfile, name=binsWeight,
-                 start = bin1_start, count = wid1_real)[seq.int(wid1)]
-    w2 <- h5read(coolfile, name=binsWeight,
-                 start = bin2_start, count = wid2_real)[seq.int(wid2)]
-    w1[is.nan(w1)] <- NA
-    w2[is.nan(w2)] <- NA
-    pixels_chunk <- pixels_chunk[
-        pixels_chunk$bin2_id >= bin2_start &
-            pixels_chunk$bin2_id < bin2_start+wid2_real &
-            pixels_chunk$bin1_id >= bin1_start &
-            pixels_chunk$bin1_id < bin1_start+wid1_real,
-        , drop=FALSE]
     
-    pixels_chunk$w1 <- w1[pixels_chunk$bin1_id - bin1_start+2]
-    pixels_chunk$w2 <- w2[pixels_chunk$bin2_id - bin2_start+2]
+    row_end <- min(bin1_start + wid1_real, bin2_start + wid2_real)
+    if (row_end <= bin1_start) return(matrix(0, nrow = wid1, ncol = wid2))
+    
+    off <- indexes # raw array, 0-based values, length = nbins + 1
+    first <- off[bin1_start + 1] # 0-based index of first pixel in band
+    n <- off[row_end + 1] - first # number of pixels in the band
+    if (isTRUE(is.na(n) | n <= 0)) return(matrix(0, nrow = wid1, ncol = wid2))
+    # Read ONLY bin2_id for the band (start is 1-based in rhdf5)
+    b2 <- h5read(coolfile, paste0(pixelsName, "/bin2_id"),
+                 start = first + 1, count = n)
+    keep <- which(b2 >= bin2_start & b2 < bin2_start + wid2_real)
+    if (length(keep) == 0L) return(matrix(0, nrow = wid1, ncol = wid2))
+    # Read count only for the span that contains kept pixels, then subset
+    rng <- range(keep)
+    cnt <- h5read(coolfile, paste0(pixelsName, "/count"),
+                  start = first + rng[1],
+                  count = rng[2] - rng[1] + 1)[keep - rng[1] + 1]
+    # Recover bin1_id from offsets instead of reading it
+    b1 <- findInterval(first + keep - 1, off) - 1L
+    pixels_chunk <- data.frame(bin1_id = b1, bin2_id = b2[keep], count = cnt)
+    
+    read_weights <- function(coolfile, name, start0, n_real, wid) {
+        w <- rep(NA_real_, wid)                  # padding stays NA
+        if (n_real > 0L) {
+            v <- as.numeric(h5read(coolfile, name = name,
+                                   start = start0 + 1, # 0-based -> 1-based
+                                   count = n_real))
+            v[is.nan(v)] <- NA_real_
+            w[seq_len(n_real)] <- v
+        }
+        w
+    }
+    nbins     <- len_offset - 1L
+    wid1_real <- max(0L, min(wid1, nbins - bin1_start))
+    wid2_real <- max(0L, min(wid2, nbins - bin2_start))
+    w1 <- read_weights(coolfile, binsWeight, bin1_start, wid1_real, wid1)
+    w2 <- read_weights(coolfile, binsWeight, bin2_start, wid2_real, wid2)
+    
+    pixels_chunk$w1 <- w1[pixels_chunk$bin1_id - bin1_start+1]
+    pixels_chunk$w2 <- w2[pixels_chunk$bin2_id - bin2_start+1]
     pixels_chunk$balanced_count <-
         pixels_chunk$count * pixels_chunk$w1 * pixels_chunk$w2
     dense_matrix <- matrix(data=0, nrow=wid1, ncol=wid2)
@@ -118,6 +139,15 @@ cooler_pixels <- function(coolfile, resolution,
         dense_matrix[seq(wid2_real+1, .globals$TILE_SIZE), ] <- 0
     }
     return(dense_matrix)
+}
+.cool_cache <- new.env(parent = emptyenv())
+get_bin1_offset_cached <- function(coolfile, res) {
+    key <- paste(coolfile, res)
+    if (is.null(.cool_cache[[key]])) {
+        .cool_cache[[key]] <- 
+            as.numeric(cooler_indexes(coolfile, res)$bin1_offset)
+    }
+    .cool_cache[[key]]
 }
 
 cooler_resolutions <- function(file){

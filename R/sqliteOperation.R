@@ -1,5 +1,5 @@
 # sqlite operation
-#' @importFrom DBI dbConnect dbDisconnect dbWriteTable dbGetQuery dbSendQuery dbListTables dbClearResult sqlInterpolate dbListFields dbAppendTable
+#' @importFrom DBI dbConnect dbDisconnect dbWriteTable dbGetQuery dbSendQuery dbListTables dbClearResult sqlInterpolate dbListFields dbAppendTable dbQuoteIdentifier
 #' @importFrom RSQLite SQLite
 getDBconn <- function(){
     dbConnect(SQLite(),
@@ -791,4 +791,44 @@ listSearchTable <- function(limit=100){
     query <- paste0("SELECT * FROM ", .globals$searchTableName,
                     " ORDER BY count DESC LIMIT ", limit)
     connectDB(dbGetQuery, query)
+}
+## for mcools file path
+touchMcoolsTable <- function(){
+    createMcoolTable <- function(){
+        sql <- paste('CREATE TABLE IF NOT EXISTS', .globals$mcoolsTableName, 
+                     "(uid TEXT NOT NULL,",
+                     " idx INTEGER NOT NULL,",
+                     " path TEXT NOT NULL,",
+                     " PRIMARY KEY (uid, idx))")
+        sendNoreplyQueryToDB(statement=sql)
+    }
+    if(!tableExists(.globals$mcoolsTableName)){
+        createMcoolTable()
+    }
+}
+#' @importFrom digest digest
+encode_interaction_filepaths <- function(files){
+    raw <- digest(files, algo = "md5", serialize = TRUE, raw = TRUE)
+    uid <- chartr("+/", "-_", sub("=+$", "", jsonlite::base64_enc(raw)))  
+    touchMcoolsTable()
+    con <- getDBconn()
+    on.exit(dbDisconnect(con))
+    tbl <- dbQuoteIdentifier(con, .globals$mcoolsTableName)
+    dbExecute(con,
+              paste("INSERT OR IGNORE INTO", tbl, 
+                    "(uid, idx, path) VALUES (?, ?, ?)"),
+              params = list(rep(uid, length(files)), seq_along(files), files))
+    uid
+}
+decode_interaction_filepaths <- function(uid){
+    touchSearchTable()
+    con <- getDBconn()
+    on.exit(dbDisconnect(con))
+    tbl <- dbQuoteIdentifier(con, .globals$mcoolsTableName)
+    res <- dbGetQuery(con,
+                      paste("SELECT path FROM", tbl, 
+                            "WHERE uid = ? ORDER BY idx"),
+                      params = list(uid))
+    if (nrow(res) == 0) stop("Unknown uid: ", uid)
+    res$path
 }

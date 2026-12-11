@@ -150,26 +150,6 @@ get_cooler_factors_and_files <- function(dataset){
     ))
 }
 
-encode_interaction_filepaths <- function(files) {
-    paste0(
-        nchar(files, type = "bytes"), ":", files,
-        collapse = ""
-    )
-}
-
-decode_interaction_filepaths <- function(x) {
-    result <- character()
-    while (nchar(x, type = "bytes") > 0) {
-        colon <- regexpr(":", x, fixed = TRUE)[1]
-        n <- as.integer(substr(x, 1, colon - 1))
-        start <- colon + 1
-        value <- substr(x, start, start + n - 1)
-        result <- c(result, value)
-        x <- substring(x, start + n)
-    }
-    result
-}
-
 get_interaction_filename <- function(threePath, ext=".mcool"){
     return(file.path(threePath[2], paste0(threePath[3], ext)))
 }
@@ -397,10 +377,10 @@ fetch_gene_tile <- function(path, z, x, uid){
 
 fetch_loop_tile <- function(path, z, x, y, uid){
     loops <- read.delim(path, header=FALSE, comment.char = '#')
-    if(ncol(loops)<7){
+    if(ncol(loops)<8){
         return(list())
     }
-    loops <- loops[, seq_len(7), drop=FALSE]
+    loops <- loops[, seq_len(8), drop=FALSE]
     len_info <- fetch_loop_lengthinfo(uid)
     offsets <- c(0, head(cumsum(
         vapply(len_info$chromsizes,
@@ -422,12 +402,15 @@ fetch_loop_tile <- function(path, z, x, y, uid){
         loops_global_end1<=end1) |
         (loops_global_start2>=start2 &
              loops_global_end2<=end2)
-    loops$V2 <- loops_global_start1 + 2^16 # this is a bug. don't know the reason.
-    loops$V3 <- loops_global_end1 + 2^16
-    loops$V5 <- loops_global_start2 + 2^16
-    loops$V6 <- loops_global_end2 + 2^16
-    loops <- loops[keep, , drop=FALSE]
-    loops <- loops[order(loops$V7, decreasing = TRUE), , drop=FALSE]
+    loops$V2 <- loops_global_start1
+    loops$V3 <- loops_global_end1
+    loops$V5 <- loops_global_start2
+    loops$V6 <- loops_global_end2
+    loops <- loops[keep, -7, drop=FALSE]
+    if(nrow(loops)<1){
+        return(list())
+    }
+    loops <- loops[order(loops$V8, decreasing = TRUE), , drop=FALSE]
     loops <- head(loops, n=1000)
     rownames(loops) <- NULL
     res <- apply(loops, 1, function(.ele){

@@ -442,16 +442,6 @@ api_autocomplete <- function(uid, q){
     if(nrow(anno)==0){
         return(list())
     }
-    len_info <- fetch_geneanno_lengthinfo(uid)
-    offsets <- c(0, head(cumsum(
-        vapply(len_info$chromsizes,
-               FUN=`[[`, FUN.VALUE=numeric(1L), i=2,
-               USE.NAMES = FALSE)), -1))
-    names(offsets) <- names(len_info$chromsizes)
-    # expand 50K distance.
-    anno$V2 <- anno$V2 + offsets[anno$V1] - 50000
-    anno$V2[anno$V2<0] <- 0
-    anno$V3 <- anno$V3 + offsets[anno$V1] + 50000
     anno <- anno[order(anno$V5, decreasing = TRUE), ]
     anno <- head(anno, n=20)
     rownames(anno) <- NULL

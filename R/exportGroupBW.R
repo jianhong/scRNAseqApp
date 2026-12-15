@@ -63,7 +63,7 @@ save_tmp_index_for_one_fragments <- function(
         ## Compute coverage per (group, factor) and save each to disk
         for (g in grp) {
             cell_labels <- sc1meta[[g]][match(mapped_ids, sc1meta$sampleID)]
-            cov_by_fac  <- lapply(
+            cov_by_fac <- lapply(
                 split(reads, cell_labels),
                 function(.e) coverage(.e, weight = .e$score))
             
@@ -128,7 +128,7 @@ exportGroupBW <- function(
             
             ## Accumulate one file at a time: read -> sum -> write back -> delete
             acc_path <- all_paths[[1L]]
-            acc      <- readRDS(acc_path)
+            acc <- readRDS(acc_path)
             
             for (p in all_paths[-1L]) {
                 nxt <- readRDS(p)
@@ -136,6 +136,14 @@ exportGroupBW <- function(
                 rm(nxt)
                 unlink(p)   # delete tmp file as soon as it's merged
             }
+            
+            ## sum for each position by chromosome.
+            acc <- acc[lengths(acc)>0]
+            acc <- split(acc, names(acc))
+            acc[length(acc)>1] <- lapply(acc[length(acc)>1], function(l) {
+                Reduce(`+`, l)
+            })
+            acc <- as(acc, 'SimpleRleList')
             
             saveRDS(acc, acc_path)
             rm(acc)
@@ -149,7 +157,7 @@ exportGroupBW <- function(
     ## Binning + normalisation + export -> one (group, factor) at a time
     message('Bin-averaging, normalising, and exporting ATAC singals.')
     if (binSize > 1L) {
-        bins  <- tileGenome(seqlengths(regions), tilewidth = binSize,
+        bins <- tileGenome(seqlengths(regions), tilewidth = binSize,
                             cut.last.tile.in.chrom = TRUE)
         zeros <- coverage(regions, weight = 0)
     }
@@ -167,7 +175,7 @@ exportGroupBW <- function(
         for (f in names(combined_index[[g]])) {
             
             tmp_path <- combined_index[[g]][[f]]
-            .cov     <- readRDS(tmp_path)
+            .cov <- readRDS(tmp_path)
             
             if (binSize > 1L) {
                 .cov <- binAverage(bins, .cov)

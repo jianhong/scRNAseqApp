@@ -172,25 +172,7 @@ updateSearch <- function(
         key_words <- strsplit(key_words, "\\s+")[[1]]
         key_words <- gsub("[^a-zA-Z0-9._'\"*-]+", "", key_words)
         key_words <- unique(key_words)
-        if(length(key_words)>1){
-            key_words <- lapply(seq.int(length(key_words)), function(m){
-                cmb <- combn(key_words, m, simplify = FALSE)
-                lapply(cmb, paste, collapse = " ")
-            })
-            key_words <- unlist(key_words)
-        }
-        
-        res_data <- lapply(getAppConf(privilege = auth$privilege), function(.ele){
-            x <- paste(as.character(.ele), collapse = " ")
-            m <- vapply(key_words, grepl, logical(1L), x = x, ignore.case=TRUE)
-            m <- sum(m)
-            return(c(m, .ele$id, .ele$title))
-        })
-        ## update search_res
-        res_data <- do.call(rbind, res_data)
-        res_data <- res_data[res_data[, 1]>0, , drop=FALSE]
-        res_data <- res_data[
-            order(res_data[, 1], decreasing = TRUE), -1, drop=FALSE]
+        res_data <- fulltextsearch(key_words, privilege = auth$privilege)
         if(nrow(res_data)>0){
             output$search_res <- renderUI(
                 tags$ul(

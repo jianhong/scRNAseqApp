@@ -256,6 +256,67 @@ listSpecies <- function(key){
     checkKeyFromConfig(key, feild='species')
 }
 
+# full test search
+fulltextsearch <- function(key_words, privilege) {
+    # key_words: character vector, e.g. c("thisdataset", "anotherkeywords"). 
+    # used by search bar
+    if (missing(key_words) || length(key_words) == 0) {
+        return(data.frame())
+    }
+    key_words <- trimws(as.character(key_words))
+    key_words <- key_words[nzchar(key_words)]
+    if (length(key_words) == 0){
+        return(data.frame())
+    }
+    
+    # retrieve data and create a virtual table
+    conf <- getAppConf(privilege = privilege)
+    conf <- do.call(rbind, conf)
+    conf <- conf[, !colnames(conf) %in%
+                     c("availableDate", "updatedDate", "locker")]
+    
+    build_fts_from_matrix <- function(conn, mat, tbl) {
+        df <- as.data.frame(mat, stringsAsFactors = FALSE)
+        df[] <- lapply(df, as.character) # FTS5 stores text
+        qcols <- vapply(names(df), function(x)
+            dbQuoteIdentifier(conn, x), character(1))
+        dbExecute(con, sprintf("DROP TABLE IF EXISTS %s", tbl))
+        dbExecute(con, sprintf("CREATE VIRTUAL TABLE %s USING fts5(%s)",
+                               tbl, paste(trimws(qcols), collapse = ", ")))
+        dbExecute(con, sprintf("INSERT INTO %s (%s) VALUES (%s)",
+                                    tbl, paste(qcols, collapse = ", "),
+                                    paste(rep("?", ncol(df)), collapse = ", ")),
+                       params = unname(as.list(df)))
+        invisible(tbl)
+    }
+    delete_fts <- function(conn, tbl){
+        dbExecute(con, sprintf("DROP TABLE IF EXISTS %s", tbl))
+    }
+    
+    con <- dbConnect(SQLite(), ":memory:")
+    tbl <- dbQuoteIdentifier(con, "conf_fts")
+    
+    build_fts_from_matrix(con, conf, tbl)
+    fts_query <- paste0('"',
+                        gsub('"', '""', key_words, fixed = TRUE),
+                        '"', collapse = " ")
+    
+    on.exit({
+        delete_fts(con, tbl)
+        dbDisconnect(con)
+    })
+    # bm25: lower (more negative) = better match
+    sql <- sprintf(
+        "SELECT bm25(%s) AS score, id, title FROM %s WHERE %s MATCH ? ORDER BY score", 
+        tbl, tbl, tbl
+    )
+    
+    res <- dbGetQuery(con, sql, params = list(fts_query))
+    # only return the id and title
+    res[, -1, drop=FALSE]
+}
+
+
 intToBin <- function(x) {
     y <- as.integer(x)
     class(y) <- "binmode"
@@ -561,16 +622,16 @@ deleteComments <- function(id){
 
 setTableLocker <- function(name){
     query <- "CREATE TABLE IF NOT EXISTS app_locks (name TEXT PRIMARY KEY, locked_at TEXT)"
-    connectDB(dbSendQuery, statement = query)
+    sendNoreplyQueryToDB(query)
     if(!checkTableLocker(name)){
         sql <- paste0("INSERT INTO app_locks VALUES ('", name,
                       "', datetime('now'))")
-        connectDB(dbSendQuery, statement = sql)
+        sendNoreplyQueryToDB(sql)
     }
 }
 releaseTableLocker <- function(name){
     sql <- paste0("DELETE FROM app_locks WHERE name='", name, "'")
-    connectDB(dbSendQuery, statement = sql)
+    sendNoreplyQueryToDB(sql)
 }
 checkTableLocker <- function(name){
     sql <- paste0("SELECT COUNT(*) AS locker FROM app_locks WHERE name='",
@@ -668,19 +729,29 @@ touchGeneTable <- function(updateDB=FALSE){
     }
 }
 listGeneSymbols <- function(genes, datasets, like = FALSE, checkExpr = FALSE){
-    query <- paste0('SELECT DISTINCT `symbol` FROM ',
-                    .globals$geneSymbolTableName)
+    con <- getDBconn()
+    tbl <- dbQuoteIdentifier(con, .globals$geneSymbolTableName)
+    on.exit(dbDisconnect(con))
+    query <- paste0('SELECT DISTINCT `symbol` FROM ', tbl)
     where <- NULL
+    params <- list()
+    n <- 1
     if(!missing(datasets)){
         datasets <- datasets[!is.null(datasets)]
         datasets <- datasets[!is.na(datasets)]
         if(length(datasets)==1){
-            where <- c(where, paste0('`dataset` = "', datasets, '"'))
+            where <- c(where, '`dataset` = ?')
+            params[[n]] <- datasets
+            n <- n+1
         }else{
             if(length(datasets)>1){
+                d <- paste(rep('?', length(datasets)), collapse = ',')
+                for(j in seq_along(datasets)){
+                    params[[n]] <- datasets[[j]]
+                    n <- n+1
+                }
                 where <- c(where,
-                           paste0('`dataset` IN ("', 
-                                  paste(datasets, collapse = '", "'), '")'))
+                           paste0('`dataset` IN (', d, ')'))
             }
         }
     }
@@ -690,14 +761,21 @@ listGeneSymbols <- function(genes, datasets, like = FALSE, checkExpr = FALSE){
         genes <- tolower(genes)
         if(length(genes)==1){
             if(like){
-                where <- c(where, paste0('LOWER(`symbol`) LIKE "', genes, '"'))
+                where <- c(where, 'LOWER(`symbol`) LIKE ?')
             }else{
-                where <- c(where, paste0('LOWER(`symbol`) = "', genes, '"'))
+                where <- c(where, 'LOWER(`symbol`) = ?')
             }
+            params[[n]] <- genes
+            n <- n+1
         }else{
             if(length(genes)>1){
-                where <- c(where, paste0('LOWER(`symbol`) IN ("', 
-                           paste(genes, collapse = '", "'), '")'))
+                d <- paste(rep('?', length(genes)), collapse = ',')
+                for(j in seq_along(genes)){
+                    params[[n]] <- genes[[j]]
+                    n <- n+1
+                }
+                where <- c(where,
+                           paste0('LOWER(`symbol`) IN (', d, ')'))
             }
         }
     }
@@ -710,7 +788,7 @@ listGeneSymbols <- function(genes, datasets, like = FALSE, checkExpr = FALSE){
     if(length(where)){
         query <- paste(query, 'WHERE', paste(where, collapse = ' AND '))
     }
-    res <- connectDB(dbGetQuery, statement = query)
+    res <- dbGetQuery(con, query, params=params)
     res$symbol
 }
 

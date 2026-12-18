@@ -466,8 +466,7 @@ makeShinyFiles <- function(
         stop("can not create file:", filename)
     }
     ## export genescore
-    if(scConf$type=='scMultiome' && 'GeneScore' %in% Assays(obj) &&
-       default.symbol == 'rownames'){
+    if('GeneScore' %in% Assays(obj) && default.symbol == 'rownames'){
         addGeneScoreMatrix(obj = obj,
                            appDir = appDir,
                            chunkSize = chunkSize)

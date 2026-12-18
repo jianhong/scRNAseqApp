@@ -71,6 +71,7 @@ makeShinyFiles <- function(
         binSize = 100,
         normBy = 'nCells',
         fragmentNameMapList,
+        skipFragmentNameCheck=FALSE,
         fov = NULL,
         boundaries = NULL,
         molecules = NULL) {
@@ -234,6 +235,7 @@ makeShinyFiles <- function(
             for(k in seq_along(fragments)){
                 fragment.path <- fragments[[k]]@path
                 if(file.exists(fragment.path)){
+                    if(isFALSE(skipFragmentNameCheck)){
                     tbx <- open(TabixFile(fragment.path, yieldSize=100))
                     on.exit({close(tbx)})
                     if(length(reads <- scanTabix(tbx)[[1]])){
@@ -264,6 +266,7 @@ makeShinyFiles <- function(
                     }
                     close(tbx)
                     on.exit()
+                    }
                 }else{
                     stop('fragments file are missing for ', fragment.path,
                          '. Please check it by ?Fragment and ?UpdatePath')

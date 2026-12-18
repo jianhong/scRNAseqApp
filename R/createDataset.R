@@ -36,6 +36,7 @@
 #' the names of the vector are the name of the fragment and
 #' the vector contains the cell names (column names of the assay). 
 #' You can try \link{extractFragmentNameMapList}.
+#' @param skipFragmentNameCheck skip the fragment name check or not.
 #' @param fov Name of FOV (field of view).
 #' @param boundaries The container name of segmentation coordinates.
 #' @param molecules The container name of molecules coordinates.
@@ -70,6 +71,7 @@ createDataSet <- function(
         binSize = 100,
         normBy = 'nCells',
         fragmentNameMapList,
+        skipFragmentNameCheck = FALSE,
         fov = NULL,
         boundaries = NULL,
         molecules = NULL) {
@@ -252,6 +254,7 @@ createDataSet <- function(
         binSize = binSize,
         normBy = normBy,
         fragmentNameMapList = fragmentNameMapList,
+        skipFragmentNameCheck = skipFragmentNameCheck,
         fov = fov,
         boundaries = boundaries,
         molecules = molecules

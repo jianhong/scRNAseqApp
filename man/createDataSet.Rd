@@ -23,6 +23,7 @@ createDataSet(
   binSize = 100,
   normBy = "nCells",
   fragmentNameMapList,
+  skipFragmentNameCheck = FALSE,
   fov = NULL,
   boundaries = NULL,
   molecules = NULL
@@ -77,6 +78,8 @@ For each element of the list,
 the names of the vector are the name of the fragment and
 the vector contains the cell names (column names of the assay).
 You can try \link{extractFragmentNameMapList}.}
+
+\item{skipFragmentNameCheck}{skip the fragment name check or not.}
 
 \item{fov}{Name of FOV (field of view).}
 

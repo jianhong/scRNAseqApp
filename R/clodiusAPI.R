@@ -73,7 +73,7 @@ api_tileset_info <- function(uid) {
                len_info <- fetch_cooler_lengthinfo(uid)
                normalizations <- cooler_normalizations(path[2])
                info[[uid]] <- list(
-                   name = 'localfile',
+                   name = sub('.mcool', '', basename(path[2])),
                    datatype = 'matrix',
                    coordSystem = uid,
                    coordSystem2 = "",

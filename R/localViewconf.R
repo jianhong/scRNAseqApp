@@ -18,6 +18,7 @@ default_local_viewconf <- function(uid, viewname, showbottom=TRUE,
     wid <- max(floor(12/length(uid)), 3)
     bottom <- list()
     views <- mapply(uid, viewname, seq_along(uid), FUN=function(uuid, vn, ix){
+        path <- get_interaction_pathname(uuid)
         len_info <- fetch_cooler_lengthinfo(uuid)
         totalLength <- len_info$totalLength
         autocompleteId <- sub('.{10}$', 'chromlabel', uuid)
@@ -160,7 +161,7 @@ default_local_viewconf <- function(uid, viewname, showbottom=TRUE,
                                 server = localserver, # same origin
                                 tilesetUid = uuid,
                                 options = list(
-                                    name = "localfile",
+                                    name = sub('.mcool', '', basename(path[2])),
                                     colorRange = 
                                         list("white",
                                              "rgba(245,166,35,1.0)",

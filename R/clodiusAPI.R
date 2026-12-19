@@ -365,8 +365,8 @@ fetch_gene_tile <- function(path, z, x, uid){
         .ele <- unname(.ele)
         .ele <- gsub('^\\s+', '', .ele)
         list(
-            xStart = as.integer(.ele[2]),
-            xEnd = as.integer(.ele[3]),
+            xStart = .ele[2], # no need to convert to integer to avoid big number issue
+            xEnd = .ele[3],
             chrOffset = 0, #unname(offsets[.ele[1]]),
             importance = as.integer(.ele[5]),
             uid = .ele[8],
@@ -376,7 +376,14 @@ fetch_gene_tile <- function(path, z, x, uid){
 }
 
 fetch_loop_tile <- function(path, z, x, y, uid){
-    loops <- read.delim(path, header=FALSE, comment.char = '#')
+    loops <- tryCatch(
+        {
+            read.delim(path, header=FALSE, comment.char = '#')
+        },error=function(e){
+            data.frame()
+        }
+    )
+    
     if(ncol(loops)<8){
         return(list())
     }
